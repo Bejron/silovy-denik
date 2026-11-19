@@ -1,7 +1,8 @@
 const {
   useState,
   useEffect,
-  useMemo
+  useMemo,
+  useRef
 } = React;
 const M = {
   ch: 'Hrudník',
@@ -23,18 +24,21 @@ const M = {
   fa: 'Předloktí'
 };
 const MK = Object.keys(M);
-const EX0 = 'bench|Bench press|ch|pr,tr;incl|Tlak s jednoručkami na šikmé lavici|ch|pr,tr;fly|Rozpažky na kladkách|ch|pr;dips|Kliky na bradlech|ch,tr|pr;ohp|Tlak nad hlavu|pr|st,tr;lat_r|Boční zdvihy|st|;rear|Zadní rozpažky|za|zs;pull|Shyby|la|bi,zs;pulldown|Stahování kladky k hrudi|la|bi,zs;row|Veslování s velkou činkou|zs,la|za,bi;cabrow|Veslování na kladce vsedě|zs|la,bi,za;dead|Mrtvý tah|ha,gl|lb,zs,la,qu,fa;curl|Bicepsový zdvih s činkou|bi|;hammer|Kladivové zdvihy|bi|fa;pushd|Stahování lana na triceps|tr|;french|Francouzský tlak|tr|;squat|Dřep|qu,gl|ha,ab,ad;legp|Leg press|qu|gl;lunge|Výpady|qu,gl|ha;rdl|Rumunský mrtvý tah|ha|gl,lb,zs;legc|Leg curl vleže|ha|;legx|Extenze nohou|qu|;hipt|Hip thrust|gl|ha;calf|Výpony na lýtka|ca|;crunch|Zkracovačky|ab|;legr|Zvedání nohou ve visu|ab|;decl|Tlak na lavici s negativním sklonem|ch|pr,tr;bbincl|Šikmý tlak s velkou činkou|ch|pr,tr;dbench|Tlak s jednoručkami na rovné lavici|ch|pr,tr;mpress|Tlak na hrudník v stroji|ch|pr,tr;pecdeck|Peck deck (butterfly)|ch|pr;dfly|Rozpažky s jednoručkami|ch|pr;cross|Crossover na kladkách|ch|pr;pushup|Kliky|ch|pr,tr,ab;dohp|Tlak s jednoručkami v sedě|pr|st,tr;arnold|Arnoldův tlak|pr,st|tr;mohp|Tlak na ramena v stroji|pr|st,tr;frontr|Předpažování|pr|st;cablat|Boční zdvihy na kladce|st|;upr|Přitahování činky k bradě|st|zs,bi;facep|Face pull|za|zs,st;revpd|Zadní rozpažky na peck decku|za|zs;shrug|Krčení ramen (shrugy)|zs|za;chinup|Shyby podhmatem|la|bi,zs;npd|Stahování kladky úzkým úchopem|la|bi,zs;dbrow|Veslování s jednoručkou|la,zs|bi,za;tbar|Veslování s T-činkou|zs,la|za,bi;mrow|Veslování v hrudní opoře (stroj)|zs,la|za,bi;straight|Stahování rovných paží na kladce|la|tr;hyper|Extenze zad (hyperextenze)|lb,gl|ha,zs;gm|Good morning|ha,lb|gl,zs;sumo|Mrtvý tah sumo|gl,qu|ad,ha,lb,zs,la;dbcurl|Bicepsový zdvih s jednoručkami|bi|;ezcurl|Bicepsový zdvih s EZ činkou|bi|;precher|Scott curl (na opěrce)|bi|;cabcurl|Bicepsový zdvih na kladce|bi|;conc|Koncentrační zdvih|bi|;inclcurl|Zdvih s jednoručkami na šikmé lavici|bi|;cgb|Bench press úzkým úchopem|tr|ch,pr;ohext|Extenze za hlavou s jednoručkou|tr|;kick|Kickback na triceps|tr|;bdip|Kliky na lavici za zády|tr|pr,ch;fsq|Čelní dřep|qu|gl,ab;hack|Hack dřep|qu|gl;goblet|Goblet dřep|qu,gl|ab;bulg|Bulharský dřep|qu,gl|ha;step|Výstupy na bednu|qu,gl|ha;smith|Dřep ve Smithově stroji|qu,gl|ha;sldl|Mrtvý tah na propnutých nohách|ha|gl,zs;legcs|Leg curl v sedě|ha|;nord|Nordic curl|ha|gl;cabkick|Kickback na kladce (hýždě)|gl|ha;abduct|Abdukce nohou v stroji|gl|;adduct|Addukce nohou v stroji|ad|;scalf|Výpony na lýtka v sedě|ca|;lpcalf|Výpony na leg pressu|ca|;cabcr|Zkracovačky na kladce|ab|;plank|Plank|ab|;russ|Ruské twisty|ob|ab;abwheel|Kolečko na břicho|ab|;situp|Sed-lehy|ab|qu;woodch|Woodchop na kladce|ob|ab;clean|Hang clean|gl,ha,qu|zs,pr,za;kbs|Kettlebell swing|gl,ha|zs,ab;farmer|Farmářská chůze|fa,zs|ab,za;adcab|Addukce nohou na kladce|ad|;wcurl|Zápěstní zdvihy|fa|;revcurl|Reverse curl (nadhmat)|fa|bi;sidecr|Šikmé zkracovačky|ob|ab;lbext|Extenze zad na stroji|lb|gl,ha'.split(';').map(x => {
-  const [id, name, p, s] = x.split('|');
+const EX0 = 'bench|Bench press|ch|pr,tr;incl|Tlak s jednoručkami na šikmé lavici|ch|pr,tr;fly|Rozpažky na kladkách|ch|pr;dips|Kliky na bradlech|ch,tr|pr;ohp|Military press (tlak nad hlavu)|pr|st,tr|tlak nad hlavu s velkou činkou;lat_r|Upažování (boční zdvihy)|st|;rear|Zadní rozpažky|za|zs;pull|Shyby|la|bi,zs;pulldown|Stahování horní kladky k hrudníku|la|bi,zs|stahování kladky k hrudi;row|Přítahy velké činky v předklonu|zs,la|za,bi|veslování s velkou činkou;cabrow|Přítahy spodní kladky v sedě|zs|la,bi,za|veslování na kladce vsedě;dead|Klasický mrtvý tah|ha,gl|lb,zs,la,qu,fa|mrtvý tah;curl|Bicepsový zdvih s činkou|bi|;hammer|Kladivové zdvihy|bi|fa;pushd|Tricepsové stahování kladky|tr||stahování lana na triceps;french|Francouzský tlak|tr|;squat|Dřep|qu,gl|ha,ab,ad;legp|Legpress (leg press)|qu|gl|leggpress;lunge|Výpady|qu,gl|ha;rdl|Rumunský mrtvý tah|ha|gl,lb,zs;legc|Zakopávání vleže (leg curl)|ha|;legx|Předkopávání (extenze nohou)|qu|;hipt|Hip thrust|gl|ha;calf|Výpony na lýtka|ca|;crunch|Zkracovačky|ab|;legr|Zvedání nohou ve visu|ab|;decl|Tlak na lavici s negativním sklonem|ch|pr,tr;bbincl|Bench press na šikmé lavici|ch|pr,tr|bench na šikmé lavici,šikmý tlak s velkou činkou;dbench|Tlak s jednoručkami na rovné lavici|ch|pr,tr;mpress|Tlak na hrudník v stroji|ch|pr,tr;pecdeck|Peck deck (butterfly)|ch|pr;dfly|Rozpažky s jednoručkami|ch|pr;cross|Crossover na kladkách|ch|pr;pushup|Kliky|ch|pr,tr,ab;dohp|Tlak nad hlavu s jednoručkami v sedě|pr|st,tr|tlak nad hlavu s jednoručkami vsedě,tlak s jednoručkami vsedě;arnold|Arnoldův tlak|pr,st|tr;mohp|Tlak na ramena v stroji|pr|st,tr;frontr|Předpažování|pr|st;cablat|Boční zdvihy na kladce|st|;upr|Přitahování činky k bradě|st|zs,bi;facep|Face pulls|za|zs,st|face pull;revpd|Zadní rozpažky na peck decku|za|zs;shrug|Krčení ramen (shrugy)|zs|za;chinup|Shyby podhmatem|la|bi,zs;npd|Stahování kladky úzkým úchopem|la|bi,zs;dbrow|Veslování s jednoručkou|la,zs|bi,za;tbar|Veslování s T-činkou|zs,la|za,bi;mrow|Veslování v hrudní opoře (stroj)|zs,la|za,bi;straight|Stahování rovných paží na kladce|la|tr;hyper|Extenze zad (hyperextenze)|lb,gl|ha,zs;gm|Good morning|ha,lb|gl,zs;sumo|Mrtvý tah sumo|gl,qu|ad,ha,lb,zs,la;dbcurl|Bicepsový zdvih s jednoručkami|bi|;ezcurl|Bicepsový zdvih s EZ činkou|bi|;precher|Scott curl (na opěrce)|bi|;cabcurl|Bicepsový zdvih na kladce|bi|;conc|Koncentrační zdvih|bi|;inclcurl|Zdvih s jednoručkami na šikmé lavici|bi|;cgb|Bench press úzkým úchopem|tr|ch,pr;ohext|Extenze za hlavou s jednoručkou|tr|;kick|Kickback na triceps|tr|;seatext|Triceps s činkou v sedě (extenze za hlavou)|tr|;bdip|Kliky na lavici za zády|tr|pr,ch;fsq|Čelní dřep|qu|gl,ab;hack|Hack dřep|qu|gl;goblet|Goblet dřep|qu,gl|ab;bulg|Bulharský dřep|qu,gl|ha;step|Výstupy na bednu|qu,gl|ha;smith|Dřep ve Smithově stroji|qu,gl|ha;sldl|Mrtvý tah na propnutých nohách|ha|gl,zs;legcs|Zakopávání v sedě (leg curl)|ha|;nord|Nordic curl|ha|gl;cabkick|Kickback na kladce (hýždě)|gl|ha;abduct|Abdukce nohou v stroji|gl|;adduct|Addukce nohou v stroji|ad|;scalf|Výpony na lýtka v sedě|ca|;lpcalf|Výpony na leg pressu|ca|;cabcr|Zkracovačky na kladce|ab|;plank|Plank (zadávej sekundy)|ab|;russ|Ruské twisty|ob|ab;abwheel|Kolečko na břicho|ab|;situp|Sed-lehy|ab|qu;woodch|Woodchop na kladce|ob|ab;clean|Hang clean|gl,ha,qu|zs,pr,za;kbs|Kettlebell swing|gl,ha|zs,ab;farmer|Farmářská chůze|fa,zs|ab,za;adcab|Addukce nohou na kladce|ad|;wcurl|Zápěstní zdvihy|fa|;revcurl|Reverse curl (nadhmat)|fa|bi;sidecr|Šikmé zkracovačky|ob|ab;lbext|Extenze zad na stroji|lb|gl,ha'.split(';').map(x => {
+  const [id, name, p, s, al] = x.split('|');
   return {
     id,
     name,
+    al: al || '',
     p: p ? p.split(',') : [],
     s: s ? s.split(',') : []
   };
 });
 const D = 864e5,
   uid = () => Math.random().toString(36).slice(2, 9),
-  cv = n => n + ' ' + (n === 1 ? 'cvik' : n > 1 && n < 5 ? 'cviky' : 'cviků');
+  cv = n => n + ' ' + (n === 1 ? 'cvik' : n > 1 && n < 5 ? 'cviky' : 'cviků'),
+  rr = q => q.r2 > q.r ? q.r + '–' + q.r2 : q.r,
+  nz = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const wk = t => {
   const d = new Date(t);
   d.setHours(0, 0, 0, 0);
@@ -337,9 +341,9 @@ function Sum({
 }) {
   const m = msets([w], E);
   return /*#__PURE__*/React.createElement("div", {
-    className: "fixed inset-0 z-50 overflow-auto",
     style: {
-      background: 'var(--bg)'
+      background: 'var(--bg)',
+      minHeight: '100vh'
     }
   }, /*#__PURE__*/React.createElement("div", {
     className: "max-w-[430px] mx-auto p-4 pb-10 space-y-3"
@@ -389,7 +393,7 @@ function Picker({
   const [q, setQ] = useState('');
   const [nw, setNw] = useState(null);
   const [f, setF] = useState(null);
-  const all = [...EX0, ...s.ex].filter(e => e.name.toLowerCase().includes(q.toLowerCase()) && (!f || e.p.includes(f))).sort((a, b) => a.name.localeCompare(b.name, 'cs'));
+  const all = [...EX0, ...s.ex].filter(e => nz(e.name + ' ' + (e.al || '')).includes(nz(q)) && (!f || e.p.includes(f))).sort((a, b) => a.name.localeCompare(b.name, 'cs'));
   const tg = (f, k) => setNw(n => ({
     ...n,
     [f]: n[f].includes(k) ? n[f].filter(x => x !== k) : [...n[f], k]
@@ -408,15 +412,17 @@ function Picker({
     close();
   };
   return /*#__PURE__*/React.createElement("div", {
-    className: "fixed inset-0 z-50 bg-black/80 flex items-end justify-center"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "w-full max-w-[430px] rounded-t-3xl p-4 overflow-auto",
     style: {
-      background: '#10161e',
-      maxHeight: '88%'
+      background: 'var(--bg)',
+      minHeight: '100vh'
     }
   }, /*#__PURE__*/React.createElement("div", {
-    className: "flex gap-2 mb-3"
+    className: "max-w-[430px] mx-auto p-4 pb-10"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex gap-2 mb-3 sticky top-0 z-10 py-2",
+    style: {
+      background: 'var(--bg)'
+    }
   }, /*#__PURE__*/React.createElement("input", {
     className: "inp flex-1 !text-left px-3",
     placeholder: "Hledat cvik\u2026",
@@ -530,7 +536,12 @@ function Active({
       onClick: () => setEx(it.ex)
     }, /*#__PURE__*/React.createElement("b", null, e.name, " \uD83D\uDCC8"), /*#__PURE__*/React.createElement("div", {
       className: "text-xs text-zinc-400"
-    }, e.p.map(k => M[k]).join(', '))), /*#__PURE__*/React.createElement("button", {
+    }, e.p.map(k => M[k]).join(', ')), it.sets[0] && it.sets[0].t && /*#__PURE__*/React.createElement("div", {
+      className: "text-xs font-semibold",
+      style: {
+        color: '#ff7a1a'
+      }
+    }, "Pl\xE1n opakov\xE1n\xED: ", [...new Set(it.sets.map(x => x.t))].join(', '))), /*#__PURE__*/React.createElement("button", {
       className: "text-zinc-500 px-2 bg-transparent",
       onClick: () => mut(c => {
         c.act.items.splice(ix, 1);
@@ -544,7 +555,12 @@ function Active({
       className: "text-sm text-zinc-300"
     }, i + 1), /*#__PURE__*/React.createElement("div", {
       className: "text-[10px] text-zinc-400"
-    }, p && p[i] ? p[i].w + '×' + p[i].r : '–')), /*#__PURE__*/React.createElement(St, {
+    }, p && p[i] ? p[i].w + '×' + p[i].r : '–'), x.t && /*#__PURE__*/React.createElement("div", {
+      className: "text-xs font-bold",
+      style: {
+        color: '#ff7a1a'
+      }
+    }, x.t)), /*#__PURE__*/React.createElement(St, {
       v: x.w,
       step: 2.5,
       on: v => upd(ix, i, 'w', v)
@@ -632,35 +648,62 @@ function Tpls({
         ...e,
         items: e.items.filter((_, j) => j !== i)
       }))
-    }, "\u2715")), it.sets.map((q, j) => /*#__PURE__*/React.createElement("div", {
+    }, "\u2715")), /*#__PURE__*/React.createElement("div", {
+      className: "flex items-center gap-1 mt-2"
+    }, /*#__PURE__*/React.createElement("span", {
+      className: "flex-1 text-xs text-zinc-400"
+    }, "Opakov\xE1n\xED pro v\u0161echny s\xE9rie (od \u2013 do)"), /*#__PURE__*/React.createElement("input", {
+      className: "inp w-11",
+      inputMode: "numeric",
+      value: it.sets[0].r || '',
+      onChange: e => ss(i, a => a.map(q => ({
+        ...q,
+        r: parseInt(e.target.value) || 0
+      })))
+    }), /*#__PURE__*/React.createElement("span", {
+      className: "text-zinc-500"
+    }, "\u2013"), /*#__PURE__*/React.createElement("input", {
+      className: "inp w-11",
+      inputMode: "numeric",
+      placeholder: "do",
+      value: it.sets[0].r2 || '',
+      onChange: e => ss(i, a => a.map(q => ({
+        ...q,
+        r2: parseInt(e.target.value) || 0
+      })))
+    })), it.sets.map((q, j) => /*#__PURE__*/React.createElement("div", {
       key: j,
       className: "flex items-center gap-0.5 mt-2"
     }, /*#__PURE__*/React.createElement("div", {
-      className: "w-7 text-center text-sm text-zinc-300"
-    }, j + 1), /*#__PURE__*/React.createElement(St, {
-      v: q.w,
-      step: 2.5,
-      on: v => up(i, j, 'w', v)
-    }), /*#__PURE__*/React.createElement(St, {
-      v: q.r,
-      w: "w-9",
-      on: v => up(i, j, 'r', v)
+      className: "w-16 text-sm text-zinc-300"
+    }, "S\xE9rie ", j + 1), /*#__PURE__*/React.createElement("input", {
+      className: "inp w-11 ml-1",
+      inputMode: "numeric",
+      value: q.r || '',
+      onChange: e => up(i, j, 'r', parseInt(e.target.value) || 0)
+    }), /*#__PURE__*/React.createElement("span", {
+      className: "text-zinc-500"
+    }, "\u2013"), /*#__PURE__*/React.createElement("input", {
+      className: "inp w-11",
+      inputMode: "numeric",
+      placeholder: "do",
+      value: q.r2 || '',
+      onChange: e => up(i, j, 'r2', parseInt(e.target.value) || 0)
     }), /*#__PURE__*/React.createElement("button", {
       className: "text-zinc-500 px-2 bg-transparent",
       onClick: () => ss(i, a => a.length > 1 ? a.filter((_, l) => l !== j) : a)
     }, "\u2715"))), /*#__PURE__*/React.createElement("div", {
       className: "flex gap-2 mt-3 items-center"
     }, /*#__PURE__*/React.createElement("button", {
-      className: "b2",
+      className: "b2 whitespace-nowrap shrink-0",
       onClick: () => ss(i, a => [...a, {
         ...(a[a.length - 1] || {
-          w: 20,
           r: 10
         })
       }])
     }, "+ S\xE9rie"), /*#__PURE__*/React.createElement("span", {
       className: "text-[11px] text-zinc-500"
-    }, "kg \xD7 opakov\xE1n\xED u ka\u017Ed\xE9 s\xE9rie zvl\xE1\u0161\u0165")))), /*#__PURE__*/React.createElement("button", {
+    }, "Pl\xE1n opakov\xE1n\xED od \u2013 do (do je nepovinn\xE9). V\xE1hu a skute\u010Dn\xFD po\u010Det zap\xED\u0161e\u0161 a\u017E p\u0159i tr\xE9ninku.")))), /*#__PURE__*/React.createElement("button", {
       className: "b2 w-full !py-3",
       onClick: () => setPk('ed')
     }, "+ P\u0159idat cvik"), /*#__PURE__*/React.createElement("div", {
@@ -709,7 +752,7 @@ function Tpls({
     className: "text-xs text-zinc-400"
   }, cv(t.items.length))), /*#__PURE__*/React.createElement("div", {
     className: "text-xs text-zinc-400 my-2"
-  }, t.items.map(i => E[i.ex]?.name + ' (' + (i.sets.every(q => q.w === i.sets[0].w && q.r === i.sets[0].r) ? i.sets.length + '×' + i.sets[0].r + ' @ ' + i.sets[0].w + ' kg' : i.sets.map(q => q.w + '×' + q.r).join(', ')) + ')').join(' · ')), /*#__PURE__*/React.createElement("div", {
+  }, t.items.map(i => E[i.ex]?.name + ' (' + (i.sets.every(q => q.r === i.sets[0].r && (q.r2 || 0) === (i.sets[0].r2 || 0)) ? i.sets.length + '×' + rr(i.sets[0]) : i.sets.map(q => rr(q)).join(', ')) + ')').join(' · ')), /*#__PURE__*/React.createElement("div", {
     className: "flex gap-2"
   }, /*#__PURE__*/React.createElement("button", {
     className: "b2 on",
@@ -904,9 +947,9 @@ function ExHist({
   const X = i => S.length > 1 ? 14 + i / (S.length - 1) * 276 : 150,
     Y = v => 100 - (v - lo) / pad * 80;
   return /*#__PURE__*/React.createElement("div", {
-    className: "fixed inset-0 z-50 overflow-auto",
     style: {
-      background: 'var(--bg)'
+      background: 'var(--bg)',
+      minHeight: '100vh'
     }
   }, /*#__PURE__*/React.createElement("div", {
     className: "max-w-[430px] mx-auto p-4 pb-10 space-y-3"
@@ -989,7 +1032,7 @@ function Exs({
   const ids = [...new Set(s.hist.flatMap(w => w.items.map(i => i.ex)))].filter(x => E[x]).map(id => ({
     id,
     S: exSess(s.hist, id)
-  })).filter(o => E[o.id].name.toLowerCase().includes(q.toLowerCase())).sort((a, b) => b.S[b.S.length - 1].date - a.S[a.S.length - 1].date);
+  })).filter(o => nz(E[o.id].name + ' ' + (E[o.id].al || '')).includes(nz(q))).sort((a, b) => b.S[b.S.length - 1].date - a.S[a.S.length - 1].date);
   return /*#__PURE__*/React.createElement("div", {
     className: "space-y-2"
   }, /*#__PURE__*/React.createElement("input", {
@@ -1202,9 +1245,10 @@ function App() {
             const p = prev(it.ex),
               o = p && (p[i] || p[p.length - 1]);
             return {
-              w: q.w || (o ? o.w : 0),
+              w: o ? o.w : q.w || 0,
               r: q.r,
-              done: 0
+              done: 0,
+              t: q.r2 > q.r ? q.r + '–' + q.r2 : String(q.r)
             };
           })
         })) : []
@@ -1224,13 +1268,10 @@ function App() {
       items: [...e.items, {
         ex: id,
         sets: [{
-          w: 20,
           r: 10
         }, {
-          w: 20,
           r: 10
         }, {
-          w: 20,
           r: 10
         }]
       }]
@@ -1270,7 +1311,23 @@ function App() {
     setSum(w.id);
   };
   const sw = sum && s.hist.find(w => w.id === sum),
-    dw = det && s.hist.find(w => w.id === det);
+    dw = det && s.hist.find(w => w.id === det),
+    ov = !!(sw || dw || exh || pk),
+    sy = useRef(0),
+    ovr = useRef(false);
+  ovr.current = ov;
+  useEffect(() => {
+    const h = () => {
+      if (!ovr.current) sy.current = window.scrollY;
+    };
+    window.addEventListener('scroll', h, {
+      passive: true
+    });
+    return () => window.removeEventListener('scroll', h);
+  }, []);
+  useEffect(() => {
+    window.scrollTo(0, ov ? 0 : sy.current);
+  }, [ov]);
   const T = {
     t: 'Trénink',
     s: 'Šablony',
@@ -1288,7 +1345,8 @@ function App() {
   }, /*#__PURE__*/React.createElement("div", {
     className: "p-4",
     style: {
-      paddingBottom: 170
+      paddingBottom: 170,
+      display: ov ? 'none' : undefined
     }
   }, /*#__PURE__*/React.createElement("div", {
     className: "flex justify-between items-center mb-3"
@@ -1363,7 +1421,7 @@ function App() {
     s: s,
     E: E,
     setDet: setDet
-  })), rest && /*#__PURE__*/React.createElement("div", {
+  })), rest && !ov && /*#__PURE__*/React.createElement("div", {
     className: "fixed left-1/2 -translate-x-1/2 w-full max-w-[430px] px-3 z-40",
     style: {
       bottom: 'calc(66px + env(safe-area-inset-bottom,0px))'
@@ -1398,7 +1456,8 @@ function App() {
     style: {
       background: '#0a0f15',
       borderTop: '1px solid var(--line)',
-      paddingBottom: 'env(safe-area-inset-bottom,0px)'
+      paddingBottom: 'env(safe-area-inset-bottom,0px)',
+      display: ov ? 'none' : undefined
     }
   }, [['t', '🏋️'], ['s', '📋'], ['m', '💪'], ['h', '🕘']].map(([k, i]) => /*#__PURE__*/React.createElement("button", {
     key: k,
@@ -1446,7 +1505,6 @@ function App() {
             items: dw.items.map(i => ({
               ex: i.ex,
               sets: i.sets.map(x => ({
-                w: x.w,
                 r: x.r
               }))
             }))
