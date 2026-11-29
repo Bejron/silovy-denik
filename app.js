@@ -159,7 +159,9 @@ function seed() {
     tpl,
     hist,
     act: null,
-    rd: 90
+    rd: 90,
+    food: [],
+    meals: []
   };
 }
 const norm = x => {
@@ -175,15 +177,28 @@ const norm = x => {
       delete i.w;
     }
   }));
+  x.food = x.food || [];
+  x.meals = x.meals || [];
   return x;
 };
 function useStore() {
   const [s, set] = useState(() => {
     try {
-      const x = JSON.parse(localStorage.getItem('silovy1'));
-      if (x && x.hist) return norm(x);
+      const raw = localStorage.getItem('silovy1'),
+        x = JSON.parse(raw);
+      if (x && x.hist) {
+        if (x.av !== AV) {
+          try {
+            localStorage.setItem('silovy1_backup', raw);
+          } catch (e) {}
+          x.av = AV;
+        }
+        return norm(x);
+      }
     } catch (e) {}
-    return seed();
+    const n = seed();
+    n.av = AV;
+    return n;
   });
   useEffect(() => {
     try {
@@ -1174,6 +1189,532 @@ function Hist({
     className: "text-zinc-400 text-sm"
   }, "Tento den bez tr\xE9ninku."))));
 }
+const CK = ['sn', 'sd', 'ob', 'so', 've'],
+  CN = {
+    sn: 'Snídaně',
+    sd: 'Svačina dopolední',
+    ob: 'Oběd',
+    so: 'Svačina odpolední',
+    ve: 'Večeře'
+  },
+  PP = {
+    E: 'Eliška',
+    M: 'Martin'
+  };
+const GOAL0 = {},
+  gt = g => g[0] + ' kcal · B ' + g[1] + ' · S ' + g[2] + ' · T ' + g[3];
+let GOAL = GOAL0;
+const surl = () => SheetSync.url(),
+  pullSheet = u => SheetSync.pull(u),
+  mergeSheet = (c, j, s) => SheetSync.merge(c, j, s),
+  hasBak = () => {
+    try {
+      return !!localStorage.getItem('silovy1_backup');
+    } catch (e) {
+      return false;
+    }
+  },
+  AV = '5';
+const calc = (it, F) => {
+  const t = {
+    k: 0,
+    b: 0,
+    s: 0,
+    t: 0,
+    v: 0,
+    p: 0,
+    x: 0
+  };
+  it.forEach(({
+    f,
+    q
+  }) => {
+    const o = F[f];
+    if (!o) return;
+    const m = o.u === 'k' ? q : q / 100;
+    ['k', 'b', 's', 't', 'v', 'p'].forEach(a => t[a] += o[a] * m);
+    if (!o.p) t.x = 1;
+  });
+  return t;
+};
+const r1 = n => Math.round(n * 10) / 10,
+  kc = n => Math.round(n),
+  pr = n => n.toFixed(2).replace('.', ',') + ' Kč',
+  qs = (o, q) => q + (o.u === 'k' ? ' ks' : ' g');
+const Mc = ({
+  t
+}) => /*#__PURE__*/React.createElement("div", {
+  className: "flex gap-2 text-xs mt-1"
+}, /*#__PURE__*/React.createElement("b", {
+  style: {
+    color: '#ff7a1a'
+  }
+}, kc(t.k), " kcal"), /*#__PURE__*/React.createElement("span", null, "B ", r1(t.b)), /*#__PURE__*/React.createElement("span", null, "S ", r1(t.s)), /*#__PURE__*/React.createElement("span", null, "T ", r1(t.t)), /*#__PURE__*/React.createElement("span", {
+  className: "ml-auto text-zinc-400"
+}, t.p ? pr(t.p) + (t.x ? '*' : '') : '—'));
+const Pg = ({
+  title,
+  sub,
+  close,
+  children
+}) => /*#__PURE__*/React.createElement("div", {
+  style: {
+    background: 'var(--bg)',
+    minHeight: '100vh'
+  }
+}, /*#__PURE__*/React.createElement("div", {
+  className: "max-w-[430px] mx-auto p-4 pb-10 space-y-3"
+}, /*#__PURE__*/React.createElement("div", {
+  className: "flex justify-between items-start"
+}, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("h1", {
+  className: "text-3xl"
+}, title), /*#__PURE__*/React.createElement("div", {
+  className: "text-xs text-zinc-400"
+}, sub)), /*#__PURE__*/React.createElement("button", {
+  className: "b2",
+  onClick: close
+}, "Zav\u0159\xEDt")), children));
+function Meals({
+  s,
+  F,
+  setMl,
+  doSync,
+  msg
+}) {
+  const [w, setW] = useState('E'),
+    [q, setQ] = useState('');
+  const ms = s.meals.filter(m => m.o === w).sort((a, b) => a.n.localeCompare(b.n, 'cs', {
+    numeric: true
+  }));
+  const fl = [...s.food].filter(f => nz(f.n).includes(nz(q))).sort((a, b) => a.n.localeCompare(b.n, 'cs'));
+  return /*#__PURE__*/React.createElement("div", {
+    className: "space-y-3"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center gap-2"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex-1 text-xs text-zinc-400"
+  }, msg || (s.sync ? 'Z tabulky: ' + new Date(s.sync.t).toLocaleString('cs-CZ', {
+    day: 'numeric',
+    month: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit'
+  }) + (s.sync.miss ? ' · nenalezeno ' + s.sync.miss + ' ingrediencí' : '') : 'Zatím nenačteno z tabulky')), /*#__PURE__*/React.createElement("button", {
+    className: "b2 whitespace-nowrap",
+    onClick: doSync
+  }, "\u21BB Aktualizovat")), /*#__PURE__*/React.createElement("div", {
+    className: "grid grid-cols-3 gap-2"
+  }, [['E', 'Eliška'], ['M', 'Martin'], ['F', 'Potraviny']].map(([k, t]) => /*#__PURE__*/React.createElement("button", {
+    key: k,
+    className: 'b2 !py-3 ' + (w === k ? 'on' : ''),
+    onClick: () => setW(k)
+  }, t))), w === 'F' ? /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+    className: "flex gap-2"
+  }, /*#__PURE__*/React.createElement("input", {
+    className: "inp flex-1 !text-left px-3",
+    placeholder: "Hledat potravinu\u2026",
+    value: q,
+    onChange: e => setQ(e.target.value)
+  }), /*#__PURE__*/React.createElement("button", {
+    className: "b2 on whitespace-nowrap",
+    onClick: () => setMl({
+      t: 'food',
+      f: null
+    })
+  }, "+ Potravina")), fl.map(f => /*#__PURE__*/React.createElement("button", {
+    key: f.id,
+    className: "card w-full text-left",
+    onClick: () => setMl({
+      t: 'food',
+      f
+    })
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex justify-between"
+  }, /*#__PURE__*/React.createElement("b", null, f.n), /*#__PURE__*/React.createElement("span", {
+    className: "text-xs text-zinc-400"
+  }, f.u === 'k' ? 'na 1 ks' : 'na 100 g')), /*#__PURE__*/React.createElement("div", {
+    className: "text-xs text-zinc-300 mt-1"
+  }, f.k, " kcal \xB7 B ", f.b, " \xB7 S ", f.s, " \xB7 T ", f.t, " \xB7 ", f.p ? pr(f.p) : 'cena –'))), !fl.length && /*#__PURE__*/React.createElement("div", {
+    className: "text-sm text-zinc-400"
+  }, "Nic nenalezeno. P\u0159idej novou potravinu tla\u010D\xEDtkem naho\u0159e.")) : /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("button", {
+    className: "pri",
+    onClick: () => setMl({
+      t: 'edit',
+      m: {
+        id: 'm' + uid(),
+        o: w,
+        c: 'ob',
+        n: '',
+        it: []
+      }
+    })
+  }, "+ Nov\xE9 j\xEDdlo"), GOAL[w] && Object.keys(GOAL[w]).length > 0 && /*#__PURE__*/React.createElement("div", {
+    className: "card text-sm"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "text-xs text-zinc-400"
+  }, "Denn\xED c\xEDl ", PP[w]), /*#__PURE__*/React.createElement("b", null, gt([0, 1, 2, 3].map(i => Object.values(GOAL[w]).reduce((a, g) => a + g[i], 0))))), CK.map(c => {
+    const l = ms.filter(m => m.c === c);
+    return l.length ? /*#__PURE__*/React.createElement("div", {
+      key: c
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "hd text-2xl mt-2"
+    }, CN[c], " ", /*#__PURE__*/React.createElement("span", {
+      className: "text-sm text-zinc-500"
+    }, l.length)), GOAL[w] && GOAL[w][c] && /*#__PURE__*/React.createElement("div", {
+      className: "text-xs mb-2 font-semibold",
+      style: {
+        color: '#ff7a1a'
+      }
+    }, "C\xEDl: ", gt(GOAL[w][c])), l.map(m => /*#__PURE__*/React.createElement("button", {
+      key: m.id,
+      className: "card w-full text-left mb-2",
+      onClick: () => setMl({
+        t: 'view',
+        id: m.id
+      })
+    }, /*#__PURE__*/React.createElement("b", null, m.n), /*#__PURE__*/React.createElement("div", {
+      className: "text-xs text-zinc-400"
+    }, m.it.map(i => F[i.f] ? F[i.f].n + ' ' + qs(F[i.f], i.q) : '').join(' · ')), /*#__PURE__*/React.createElement(Mc, {
+      t: calc(m.it, F)
+    })))) : null;
+  }), /*#__PURE__*/React.createElement("div", {
+    className: "text-[11px] text-zinc-500"
+  }, "* u n\u011Bkter\xFDch potravin chyb\xED cena")));
+}
+function PickF({
+  s,
+  on,
+  close,
+  nw
+}) {
+  const [q, setQ] = useState('');
+  return /*#__PURE__*/React.createElement(Pg, {
+    title: "P\u0159idat potravinu",
+    close: close
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex gap-2 sticky top-0 z-10 py-2",
+    style: {
+      background: 'var(--bg)'
+    }
+  }, /*#__PURE__*/React.createElement("input", {
+    className: "inp flex-1 !text-left px-3",
+    placeholder: "Hledat potravinu\u2026",
+    value: q,
+    onChange: e => setQ(e.target.value)
+  }), /*#__PURE__*/React.createElement("button", {
+    className: "b2 on whitespace-nowrap",
+    onClick: nw
+  }, "+ Nov\xE1")), [...s.food].filter(f => nz(f.n).includes(nz(q))).sort((a, b) => a.n.localeCompare(b.n, 'cs')).map(f => /*#__PURE__*/React.createElement("button", {
+    key: f.id,
+    className: "card w-full text-left",
+    onClick: () => on(f)
+  }, /*#__PURE__*/React.createElement("b", null, f.n), /*#__PURE__*/React.createElement("div", {
+    className: "text-xs text-zinc-400"
+  }, f.k, " kcal ", f.u === 'k' ? '/ ks' : '/ 100 g', " \xB7 B ", f.b, " \xB7 S ", f.s, " \xB7 T ", f.t))));
+}
+function FoodForm({
+  s,
+  f0,
+  mut,
+  done,
+  close
+}) {
+  const [d, setD] = useState(() => f0 ? {
+    ...f0,
+    k: String(f0.k),
+    b: String(f0.b),
+    s: String(f0.s),
+    t: String(f0.t),
+    v: String(f0.v),
+    p: String(f0.p)
+  } : {
+    n: '',
+    u: 'g',
+    k: '',
+    b: '',
+    s: '',
+    t: '',
+    v: '',
+    p: ''
+  });
+  const N = x => parseFloat(String(x).replace(',', '.')) || 0,
+    used = f0 ? s.meals.filter(m => m.it.some(i => i.f === f0.id)).length : 0;
+  const save = () => {
+    if (!d.n.trim()) return;
+    const f = {
+      id: f0 ? f0.id : 'f' + uid(),
+      n: d.n.trim(),
+      u: d.u,
+      k: N(d.k),
+      b: N(d.b),
+      s: N(d.s),
+      t: N(d.t),
+      v: N(d.v),
+      p: N(d.p)
+    };
+    mut(c => {
+      const i = c.food.findIndex(y => y.id === f.id);
+      i >= 0 ? c.food[i] = f : c.food.push(f);
+    });
+    done(f);
+  };
+  return /*#__PURE__*/React.createElement(Pg, {
+    title: f0 ? 'Upravit potravinu' : 'Nová potravina',
+    sub: 'Hodnoty ' + (d.u === 'k' ? 'na 1 kus' : 'na 100 g'),
+    close: close
+  }, /*#__PURE__*/React.createElement("input", {
+    className: "inp w-full !text-left px-3",
+    placeholder: "N\xE1zev potraviny",
+    value: d.n,
+    onChange: e => setD({
+      ...d,
+      n: e.target.value
+    })
+  }), /*#__PURE__*/React.createElement("div", {
+    className: "flex gap-1.5"
+  }, [['g', 'Gramy (hodnoty na 100 g)'], ['k', 'Kusy (hodnoty na 1 ks)']].map(([k, t]) => /*#__PURE__*/React.createElement("button", {
+    key: k,
+    className: 'chip ' + (d.u === k ? 'on' : ''),
+    onClick: () => setD({
+      ...d,
+      u: k
+    })
+  }, t))), /*#__PURE__*/React.createElement("div", {
+    className: "grid grid-cols-2 gap-2"
+  }, [['k', 'Kalorie (kcal)'], ['b', 'Bílkoviny (g)'], ['s', 'Sacharidy (g)'], ['t', 'Tuky (g)'], ['v', 'Vláknina (g)'], ['p', 'Cena (Kč ' + (d.u === 'k' ? 'za kus' : 'za 100 g') + ')']].map(([k, t]) => /*#__PURE__*/React.createElement("label", {
+    key: k,
+    className: "text-xs text-zinc-400"
+  }, t, /*#__PURE__*/React.createElement("input", {
+    className: "inp w-full mt-1",
+    inputMode: "decimal",
+    value: d[k],
+    onChange: e => setD({
+      ...d,
+      [k]: e.target.value
+    })
+  })))), /*#__PURE__*/React.createElement("button", {
+    className: "pri",
+    style: {
+      opacity: d.n.trim() ? 1 : .4
+    },
+    onClick: save
+  }, "Ulo\u017Eit potravinu"), f0 && (used ? /*#__PURE__*/React.createElement("div", {
+    className: "text-xs text-zinc-500"
+  }, "Potravina je pou\u017Eit\xE1 v j\xEDdlech (", used, "), smazat ji nejde.") : /*#__PURE__*/React.createElement(Cf, {
+    c: "b2 w-full !py-3",
+    t: "Smazat potravinu",
+    on: () => {
+      mut(c => {
+        c.food = c.food.filter(y => y.id !== f0.id);
+      });
+      close();
+    }
+  })));
+}
+function MealEdit({
+  s,
+  F,
+  mut,
+  m0,
+  setMl
+}) {
+  const [m, setM] = useState(m0),
+    [pk, setPk] = useState(0),
+    [nf, setNf] = useState(0),
+    t = calc(m.it, F);
+  const add = f => {
+    setM(d => ({
+      ...d,
+      it: [...d.it, {
+        f: f.id,
+        q: f.u === 'k' ? 1 : 100
+      }]
+    }));
+    setPk(0);
+    setNf(0);
+  };
+  const save = () => {
+    if (!m.n.trim() || !m.it.length) return;
+    mut(c => {
+      const d = {
+          ...m,
+          n: m.n.trim()
+        },
+        i = c.meals.findIndex(y => y.id === d.id);
+      i >= 0 ? c.meals[i] = d : c.meals.push(d);
+    });
+    setMl({
+      t: 'view',
+      id: m.id
+    });
+  };
+  if (nf) return /*#__PURE__*/React.createElement(FoodForm, {
+    s: s,
+    f0: null,
+    mut: mut,
+    done: add,
+    close: () => setNf(0)
+  });
+  if (pk) return /*#__PURE__*/React.createElement(PickF, {
+    s: s,
+    on: add,
+    close: () => setPk(0),
+    nw: () => {
+      setPk(0);
+      setNf(1);
+    }
+  });
+  return /*#__PURE__*/React.createElement(Pg, {
+    title: m0.n ? 'Upravit jídlo' : 'Nové jídlo',
+    sub: PP[m.o] + ' · ' + CN[m.c],
+    close: () => setMl(m0.n ? {
+      t: 'view',
+      id: m.id
+    } : null)
+  }, /*#__PURE__*/React.createElement("input", {
+    className: "inp w-full !text-left px-3",
+    placeholder: "N\xE1zev j\xEDdla",
+    value: m.n,
+    onChange: e => setM({
+      ...m,
+      n: e.target.value
+    })
+  }), /*#__PURE__*/React.createElement("div", {
+    className: "flex gap-1.5"
+  }, Object.entries(PP).map(([k, x]) => /*#__PURE__*/React.createElement("button", {
+    key: k,
+    className: 'chip ' + (m.o === k ? 'on' : ''),
+    onClick: () => setM({
+      ...m,
+      o: k
+    })
+  }, x))), /*#__PURE__*/React.createElement("div", {
+    className: "flex flex-wrap gap-1.5"
+  }, CK.map(c => /*#__PURE__*/React.createElement("button", {
+    key: c,
+    className: 'chip ' + (m.c === c ? 'on' : ''),
+    onClick: () => setM({
+      ...m,
+      c
+    })
+  }, CN[c]))), m.it.map((i, x) => {
+    const o = F[i.f];
+    if (!o) return null;
+    return /*#__PURE__*/React.createElement("div", {
+      key: x,
+      className: "card flex items-center gap-1"
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "flex-1 text-sm"
+    }, o.n), /*#__PURE__*/React.createElement(St, {
+      v: i.q,
+      step: o.u === 'k' ? 1 : 10,
+      w: "w-14",
+      on: v => setM(d => ({
+        ...d,
+        it: d.it.map((y, j) => j === x ? {
+          ...y,
+          q: v
+        } : y)
+      }))
+    }), /*#__PURE__*/React.createElement("span", {
+      className: "text-xs text-zinc-400 w-5"
+    }, o.u === 'k' ? 'ks' : 'g'), /*#__PURE__*/React.createElement("button", {
+      className: "text-zinc-500 px-1 bg-transparent",
+      onClick: () => setM(d => ({
+        ...d,
+        it: d.it.filter((_, j) => j !== x)
+      }))
+    }, "\u2715"));
+  }), /*#__PURE__*/React.createElement("button", {
+    className: "b2 w-full !py-3",
+    onClick: () => setPk(1)
+  }, "+ P\u0159idat potravinu"), /*#__PURE__*/React.createElement("div", {
+    className: "card"
+  }, /*#__PURE__*/React.createElement(Mc, {
+    t: t
+  }), /*#__PURE__*/React.createElement("div", {
+    className: "text-xs text-zinc-400 mt-1"
+  }, "Vl\xE1knina ", r1(t.v), " g")), /*#__PURE__*/React.createElement("button", {
+    className: "pri",
+    style: {
+      opacity: m.n.trim() && m.it.length ? 1 : .4
+    },
+    onClick: save
+  }, "Ulo\u017Eit j\xEDdlo"));
+}
+function MealOv({
+  s,
+  F,
+  mut,
+  ml,
+  setMl
+}) {
+  const close = () => setMl(null);
+  if (ml.t === 'food') return /*#__PURE__*/React.createElement(FoodForm, {
+    s: s,
+    f0: ml.f,
+    mut: mut,
+    done: close,
+    close: close
+  });
+  if (ml.t === 'edit') return /*#__PURE__*/React.createElement(MealEdit, {
+    s: s,
+    F: F,
+    mut: mut,
+    m0: ml.m,
+    setMl: setMl
+  });
+  const m = s.meals.find(x => x.id === ml.id);
+  if (!m) return null;
+  const t = calc(m.it, F);
+  return /*#__PURE__*/React.createElement(Pg, {
+    title: m.n,
+    sub: PP[m.o] + ' · ' + CN[m.c],
+    close: close
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "grid grid-cols-4 gap-2 text-center"
+  }, [['kcal', kc(t.k)], ['Bílk.', r1(t.b)], ['Sach.', r1(t.s)], ['Tuky', r1(t.t)]].map(([a, b]) => /*#__PURE__*/React.createElement("div", {
+    key: a,
+    className: "card !p-2"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "hd text-2xl"
+  }, b), /*#__PURE__*/React.createElement("div", {
+    className: "text-[11px] text-zinc-400"
+  }, a)))), m.it.map((i, x) => {
+    const o = F[i.f];
+    if (!o) return null;
+    const k = o.u === 'k' ? i.q : i.q / 100;
+    return /*#__PURE__*/React.createElement("div", {
+      key: x,
+      className: "card flex justify-between text-sm"
+    }, /*#__PURE__*/React.createElement("span", null, o.n, " ", /*#__PURE__*/React.createElement("span", {
+      className: "text-zinc-400"
+    }, qs(o, i.q))), /*#__PURE__*/React.createElement("span", {
+      className: "text-zinc-300 text-xs"
+    }, kc(o.k * k), " kcal \xB7 B ", r1(o.b * k)));
+  }), GOAL[m.o] && GOAL[m.o][m.c] && /*#__PURE__*/React.createElement("div", {
+    className: "card text-sm"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "text-xs text-zinc-400 mb-1"
+  }, "C\xEDl (", CN[m.c].toLowerCase(), "): ", gt(GOAL[m.o][m.c])), "Oproti c\xEDli: ", [['kcal', t.k, GOAL[m.o][m.c][0]], ['B', t.b, GOAL[m.o][m.c][1]], ['S', t.s, GOAL[m.o][m.c][2]], ['T', t.t, GOAL[m.o][m.c][3]]].map(([a, v, c]) => a + ' ' + (v - c >= 0 ? '+' : '−') + r1(Math.abs(v - c))).join(' · ')), /*#__PURE__*/React.createElement("div", {
+    className: "card text-sm"
+  }, "Vl\xE1knina ", r1(t.v), " g \xB7 Cena ", t.p ? pr(t.p) + (t.x ? ' (u některé potraviny chybí cena)' : '') : '—'), /*#__PURE__*/React.createElement("div", {
+    className: "flex gap-2"
+  }, /*#__PURE__*/React.createElement("button", {
+    className: "b2 on",
+    onClick: () => setMl({
+      t: 'edit',
+      m: JSON.parse(JSON.stringify(m))
+    })
+  }, "Upravit"), /*#__PURE__*/React.createElement(Cf, {
+    t: "Smazat",
+    on: () => {
+      mut(c => {
+        c.meals = c.meals.filter(y => y.id !== m.id);
+      });
+      close();
+    }
+  })));
+}
 function App() {
   const [s, set] = useStore(),
     [tab, setTab] = useState('t'),
@@ -1186,7 +1727,9 @@ function App() {
     [pick, setPick] = useState(0),
     [cfg, setCfg] = useState(0),
     [exh, setExh] = useState(null),
-    [ip, setIp] = useState(null);
+    [ip, setIp] = useState(null),
+    [ml, setMl] = useState(null),
+    [msg, setMsg] = useState('');
   useEffect(() => {
     const i = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(i);
@@ -1212,7 +1755,39 @@ function App() {
     f(c);
     return c;
   });
-  const E = useMemo(() => Object.fromEntries([...EX0, ...s.ex].map(e => [e.id, e])), [s.ex]);
+  GOAL = s.goals || GOAL0;
+  const doSync = async () => {
+    const u = surl();
+    if (!u) {
+      setMsg('Adresa tabulky není nastavená (⚙ Nastavení).');
+      return;
+    }
+    setMsg('Načítám z tabulky…');
+    try {
+      const j = await pullSheet(u);
+      mut(c => {
+        mergeSheet(c, j, 'sheet');
+      });
+      setMsg('');
+    } catch (e) {
+      setMsg('Aktualizace se nepodařila (' + (e.name === 'AbortError' ? 'vypršel čas' : e.message) + '). Zůstávají uložená data.');
+    }
+  };
+  useEffect(() => {
+    (async () => {
+      try {
+        const d = await SheetSync.loadData(),
+          v = d && (d.version || d.updated);
+        if (v && v !== s.dv) mut(c => {
+          mergeSheet(c, d, 'data');
+          c.dv = v;
+        });
+      } catch (e) {}
+      if (surl() && navigator.onLine !== false) doSync();
+    })();
+  }, []);
+  const E = useMemo(() => Object.fromEntries([...EX0, ...s.ex].map(e => [e.id, e])), [s.ex]),
+    F = useMemo(() => Object.fromEntries(s.food.map(f => [f.id, f])), [s.food]);
   const prev = ex => {
     const H = [...s.hist].sort((a, b) => b.date - a.date);
     for (const w of H) {
@@ -1312,7 +1887,7 @@ function App() {
   };
   const sw = sum && s.hist.find(w => w.id === sum),
     dw = det && s.hist.find(w => w.id === det),
-    ov = !!(sw || dw || exh || pk),
+    ov = !!(sw || dw || exh || pk || ml),
     sy = useRef(0),
     ovr = useRef(false);
   ovr.current = ov;
@@ -1332,7 +1907,8 @@ function App() {
     t: 'Trénink',
     s: 'Šablony',
     m: 'Svaly & Progres',
-    h: 'Historie'
+    h: 'Historie',
+    j: 'Jídelníček'
   };
   const cur = wstat(s.hist, wkAt(0), E),
     last = [...s.hist].sort((a, b) => b.date - a.date)[0],
@@ -1421,6 +1997,12 @@ function App() {
     s: s,
     E: E,
     setDet: setDet
+  }), tab === 'j' && /*#__PURE__*/React.createElement(Meals, {
+    s: s,
+    F: F,
+    setMl: setMl,
+    doSync: doSync,
+    msg: msg
   })), rest && !ov && /*#__PURE__*/React.createElement("div", {
     className: "fixed left-1/2 -translate-x-1/2 w-full max-w-[430px] px-3 z-40",
     style: {
@@ -1452,14 +2034,14 @@ function App() {
     className: "b2 on",
     onClick: () => setRest(null)
   }, "P\u0159esko\u010Dit")))), /*#__PURE__*/React.createElement("div", {
-    className: "fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] grid grid-cols-4 z-30",
+    className: "fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] grid grid-cols-5 z-30",
     style: {
       background: '#0a0f15',
       borderTop: '1px solid var(--line)',
       paddingBottom: 'env(safe-area-inset-bottom,0px)',
       display: ov ? 'none' : undefined
     }
-  }, [['t', '🏋️'], ['s', '📋'], ['m', '💪'], ['h', '🕘']].map(([k, i]) => /*#__PURE__*/React.createElement("button", {
+  }, [['t', '🏋️'], ['s', '📋'], ['m', '💪'], ['h', '🕘'], ['j', '🍽️']].map(([k, i]) => /*#__PURE__*/React.createElement("button", {
     key: k,
     className: "py-2 bg-transparent",
     style: {
@@ -1470,7 +2052,7 @@ function App() {
     className: "text-xl"
   }, i), /*#__PURE__*/React.createElement("div", {
     className: "text-[11px] font-semibold"
-  }, T[k])))), pk && /*#__PURE__*/React.createElement(Picker, {
+  }, k === 'm' ? 'Svaly' : T[k])))), pk && /*#__PURE__*/React.createElement(Picker, {
     s: s,
     add: addEx,
     close: () => setPk(null),
@@ -1519,6 +2101,12 @@ function App() {
     E: E,
     id: exh,
     close: () => setExh(null)
+  }), ml && /*#__PURE__*/React.createElement(MealOv, {
+    s: s,
+    F: F,
+    mut: mut,
+    ml: ml,
+    setMl: setMl
   }), cfg ? /*#__PURE__*/React.createElement("div", {
     className: "fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4"
   }, /*#__PURE__*/React.createElement("div", {
@@ -1536,7 +2124,27 @@ function App() {
     }
   }, "Nainstalovat aplikaci"), /*#__PURE__*/React.createElement("div", {
     className: "text-xs text-zinc-400"
-  }, "Instalace: iPhone \u2013 Sd\xEDlet \u2192 P\u0159idat na plochu. Android \u2013 menu prohl\xED\u017Ee\u010De \u2192 Instalovat aplikaci."), /*#__PURE__*/React.createElement("div", {
+  }, "Instalace: iPhone \u2013 Sd\xEDlet \u2192 P\u0159idat na plochu. Android \u2013 menu prohl\xED\u017Ee\u010De \u2192 Instalovat aplikaci."), /*#__PURE__*/React.createElement("label", {
+    className: "text-xs text-zinc-400 block"
+  }, "Adresa tabulky (Apps Script, kon\u010D\xED /exec)", /*#__PURE__*/React.createElement("input", {
+    className: "inp w-full !text-left px-2 mt-1 !text-xs",
+    placeholder: "https://script.google.com/macros/s/\u2026/exec",
+    defaultValue: surl(),
+    onBlur: e => {
+      try {
+        localStorage.setItem('silovy_url', e.target.value.trim());
+      } catch (x) {}
+    }
+  })), hasBak() && /*#__PURE__*/React.createElement(Cf, {
+    c: "b2 w-full",
+    t: "Obnovit data p\u0159ed posledn\xED aktualizac\xED aplikace",
+    on: () => {
+      try {
+        localStorage.setItem('silovy1', localStorage.getItem('silovy1_backup'));
+        location.reload();
+      } catch (x) {}
+    }
+  }), /*#__PURE__*/React.createElement("div", {
     className: "text-sm text-zinc-400"
   }, "Uk\xE1zkov\xE1 data (3 \u0161ablony a tr\xE9ninky za 3 t\xFDdny) m\u016F\u017Ee\u0161 smazat. Tvoje vlastn\xED tr\xE9ninky a \u0161ablony z\u016Fstanou."), /*#__PURE__*/React.createElement(Cf, {
     c: "pri",
@@ -1549,10 +2157,11 @@ function App() {
       setCfg(0);
     }
   }), /*#__PURE__*/React.createElement(Cf, {
-    t: "Smazat v\u0161echna data",
+    t: "Smazat tr\xE9ninkov\xE1 data",
     on: () => {
       localStorage.removeItem('silovy1');
       set({
+        ...s,
         ex: [],
         tpl: [],
         hist: [],
